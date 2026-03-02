@@ -1,0 +1,26 @@
+{
+  "name": "publish-cli",
+  "version": "1.0.0",
+  "description": "",
+  "main": "cli.js",
+  "bin": "cli.js",
+  "directories": {
+    "test": "test"
+  },
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/CesyZhao/publish-cli.git"
+  },
+  "author": "chris.zhao",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/CesyZhao/publish-cli/issues"
+  },
+  "homepage": "https://github.com/CesyZhao/publish-cli#readme",
+  "dependencies": {
+    "inquirer": "^13.3.0"
+  }
+}
