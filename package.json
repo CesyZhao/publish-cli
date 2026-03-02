@@ -23,7 +23,6 @@
   },
   "homepage": "https://github.com/CesyZhao/publish-cli#readme",
   "dependencies": {
-    "inquirer": "^8.2.7",
-    "semver": "^7.7.4"
+    "inquirer": "^8.2.7"
   }
 }
