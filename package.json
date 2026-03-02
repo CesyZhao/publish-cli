@@ -1,6 +1,6 @@
 {
-  "name": "publish-cli",
-  "version": "1.0.0",
+  "name": "auto-publish-cli",
+  "version": "0.1.0",
   "description": "",
   "main": "./bin/cli.js",
   "bin": {
