@@ -1,5 +1,14 @@
 const util = require('util');
+const path = require('path');
+const fs = require('fs');
 const exec = util.promisify(require('child_process').exec);
+
+const packageJsonPath = path.resolve(process.cwd(), 'package.json');
+let packageJson = {};
+if (fs.existsSync(packageJsonPath)) {
+	packageJson = JSON.parse(fs.readFileSync(packageJsonPath, 'utf8'));
+}
+
 /**
  * 解析版本号
  * @param {*} version 1.2.1, 2.0, 5.0.0 build-13124
@@ -65,12 +74,15 @@ function getReleaseVersion(currentVersion, type) {
  * 获取最新版本号
  * @returns Promise
  */
-async function getLatestVersion() {
+async function getLatestVersion(packageName) {
 	try {
 		const {stdout} = await exec(`npm show ${packageName} version`);
 		const latestVersion = stdout.trim().replace(/^v/, ''); // 删除可能存在的前导 v
 		return latestVersion;
 	} catch (error) {
+		if (error.stderr && error.stderr.includes('404')) {
+			return null; // 包尚未发布
+		}
 		console.error(`❌ 获取最新版本失败: ${error.message}`);
 		throw error; // 抛出错误，以便可以在调用此函数的地方捕获并处理
 	}
@@ -88,5 +100,8 @@ function updateVersion(newVersion) {
 
 module.exports = {
 	getLatestVersion,
-  parseVersion
+  parseVersion,
+  isPreRelease,
+  getReleaseVersion,
+  updateVersion,
 }

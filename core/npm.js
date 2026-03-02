@@ -1,3 +1,9 @@
+const util = require('util');
+const exec = util.promisify(require('child_process').exec);
+const inquirer = require('inquirer');
+const fs = require('fs');
+const path = require('path');
+
 /**
  * 确保用户已登录npm
  * @returns {Promise<string>} 返回已登录用户的名称或抛出错误
@@ -8,32 +14,9 @@ async function ensureNpmLoggedIn() {
 		console.log(`✅ 检测到您已作为${stdout.trim()}登录到 npm。`);
 		return stdout.trim();
 	} catch (error) {
-		console.error('❌ 检测到您还未登录 npm，请登录后继续。');
-		const answers = await inquirer.prompt([
-			{
-				type: 'input',
-				name: 'username',
-				message: '请输入您的npm用户名:',
-			},
-			{
-				type: 'password',
-				name: 'password',
-				message: '请输入您的npm密码:',
-			},
-			{
-				type: 'input',
-				name: 'email',
-				message: '请输入您的npm邮箱地址:',
-			},
-		]);
-
-		// 以下操作依赖于能够自动化的输入命令到npm login（在这个假设下编写）
-		// 实际操作中这可能需要特殊处理，例如通过node-pty实现自动输入
-		const {stdout: loginStdout} = await exec(
-			`echo "${answers.username}\n${answers.password}\n${answers.email}\n" | npm login`,
-		);
-		console.log('✅ 登录信息：', loginStdout);
-		return answers.username;
+		console.error('❌ 检测到您还未登录 npm，或者登录已过期。');
+		console.log('💡 请在终端执行 `npm login` 完成登录后，重新运行此脚本。');
+		process.exit(1);
 	}
 }
 
@@ -45,11 +28,7 @@ async function publishToNpm() {
 	console.log('🚀🚀🚀 正在发布到 npm...');
 
 	try {
-		// 这里可以添加对newVersion的使用，例如修改package.json中的版本号
-		// 如果newVersion参数确实需要被用于发布特定版本，这里应该加入对版本号处理的逻辑
-		// 例如使用 npm version 命令来更新项目的版本号
-
-		const {stdout, stderr} = await exec('npm publish');
+		const {stdout, stderr} = await exec('npm publish', { stdio: 'inherit' });
 
 		if (stderr) {
 			console.log(`✅ 发布输出: ${stderr}`);
@@ -58,7 +37,7 @@ async function publishToNpm() {
 		console.log(`🎉🎉🎉 npm包发布成功: ${stdout}`);
 	} catch (error) {
 		console.error(`❌ 发布失败: ${error.message}`);
-		throw error; // 抛出错误以供调用方处理
+		throw error;
 	}
 }
 
@@ -113,9 +92,106 @@ async function restoreNpmRegistry(oldNpmRegistry) {
 	}
 }
 
+/**
+ * 设置npm的access token
+ * @returns {Promise<string>} 返回旧的token（如果存在）
+ */
+async function setNpmToken() {
+	try {
+		// 检查是否已经存在有效的token
+		let existingToken = null;
+		try {
+			const { stdout: currentToken } = await exec('npm config get //registry.npmjs.org/:_authToken');
+			existingToken = currentToken.trim();
+			if (existingToken && existingToken !== 'null' && existingToken !== 'undefined') {
+				console.log('✅ 检测到已配置的npm Access Token');
+				return null; // 不需要替换已有token，返回null表示没有旧token被替换
+			}
+		} catch (error) {
+			// 忽略错误，可能是因为没有设置过token
+		}
+
+		// 询问用户输入access token
+		const answers = await inquirer.prompt([
+			{
+				type: 'password',
+				name: 'token',
+				message: '请输入您的npm Access Token:',
+				mask: '*',
+				validate: (input) => {
+					if (!input) {
+						return 'Access Token不能为空';
+					}
+					if (input.length < 30) {
+						return 'Access Token格式似乎不正确';
+					}
+					return true;
+				}
+			}
+		]);
+
+		// 获取旧的token值（如果存在）
+		let oldToken = null;
+		try {
+			const { stdout: currentToken } = await exec('npm config get //registry.npmjs.org/:_authToken');
+			oldToken = currentToken.trim();
+			if (oldToken === 'null' || oldToken === 'undefined') oldToken = null;
+		} catch (error) {
+			// 忽略错误，可能是因为没有设置过token
+		}
+
+		// 设置新的token
+		await exec(`npm config set //registry.npmjs.org/:_authToken ${answers.token}`);
+
+		console.log('✅ npm Access Token已设置');
+		return oldToken;
+	} catch (error) {
+		if (error.isTtyError) {
+			// 当在非TTY环境下（如CI/CD）处理
+			console.error('\n❌ 无法获取用户输入，请预先配置npm访问令牌');
+			throw new Error('请在环境中预先配置npm访问令牌');
+		} else {
+			console.error(`❌ 设置npm token时发生错误: ${error.message}`);
+			throw error;
+		}
+	}
+}
+
+/**
+ * 恢复npm的access token
+ * @returns {Promise<void>}
+ */
+async function restoreNpmToken(oldToken) {
+	// 如果oldToken为null，表示没有替换之前的token，无需恢复
+	if (oldToken === null) {
+		console.log('ℹ️ 未更换Access Token，无需恢复');
+		return;
+	}
+	
+	if (oldToken && oldToken !== 'null' && oldToken !== 'undefined') {
+		try {
+			await exec(`npm config set //registry.npmjs.org/:_authToken ${oldToken}`);
+			console.log('✅ npm Access Token已恢复');
+		} catch (error) {
+			console.error(`❌ 恢复npm token时发生错误: ${error.message}`);
+			throw error;
+		}
+	} else {
+		try {
+			// 删除token配置
+			await exec('npm config delete //registry.npmjs.org/:_authToken');
+			console.log('✅ npm Access Token配置已清理');
+		} catch (error) {
+			console.error(`❌ 清理npm token配置时发生错误: ${error.message}`);
+		}
+	}
+}
+
 module.exports = {
   ensureNpmLoggedIn,
   publishToNpm,
   setNpmRegistry,
   restoreNpmRegistry,
+  setNpmToken,
+  restoreNpmToken,
 }

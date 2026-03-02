@@ -1,3 +1,6 @@
+const { execSync } = require('child_process');
+const projectRootPath = process.cwd();
+
 /**
  * 标记tag
  * @param {*} newVersion

@@ -1,3 +1,6 @@
+const path = require('path');
+const fs = require('fs');
+
 function getCurrentPackageName() {
   const pkgPath = path.resolve(process.cwd(), "package.json");
   if (!fs.existsSync(pkgPath)) {
@@ -9,4 +12,8 @@ function getCurrentPackageName() {
   const currentPackageName = pkg.name;
 
   return currentPackageName
+}
+
+module.exports = {
+  getCurrentPackageName,
 }

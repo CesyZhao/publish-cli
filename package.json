@@ -2,8 +2,10 @@
   "name": "publish-cli",
   "version": "1.0.0",
   "description": "",
-  "main": "cli.js",
-  "bin": "cli.js",
+  "main": "./bin/cli.js",
+  "bin": {
+    "publish": "./bin/cli.js"
+  },
   "directories": {
     "test": "test"
   },
@@ -21,6 +23,7 @@
   },
   "homepage": "https://github.com/CesyZhao/publish-cli#readme",
   "dependencies": {
-    "inquirer": "^13.3.0"
+    "inquirer": "^8.2.7",
+    "semver": "^7.7.4"
   }
 }
